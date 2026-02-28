@@ -1,36 +1,113 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+﻿# Hali Saha Mobil-First Webapp
 
-## Getting Started
+Turkiye'deki hali saha isletmeleri icin gelistirilmis, slot bazli rezervasyon ve kasa yonetimi web uygulamasi.
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Next.js 16 (App Router) + TypeScript
+- TailwindCSS
+- Radix UI (custom components)
+- Supabase (Postgres + Auth + RLS)
+- `@supabase/auth-helpers-nextjs`
+- Zod
+
+## Ozellikler
+
+- Register / Login (Supabase Auth email + password)
+- Tesis ayarlari (acilis, kapanis, slot suresi, saha listesi)
+- Takvim ekrani (tarih + saha secimi, bos/dolu slot)
+- Coklu slot rezervasyon (atomik conflict korumali)
+- Rezervasyon iptali (status: `CANCELLED`)
+- Gunluk kasa ozeti
+- Tarih araligi raporu + CSV export (`;` delimiter, UTF-8 BOM)
+- Demo seed data (`demo@demo.com / demo1234`)
+
+## Proje Yapisi
+
+- `app/`: Next.js App Router sayfalari ve API route'lari
+- `components/`: UI ve ekran bilesenleri
+- `lib/`: env, supabase client, form schema, slot/csv/currency helper'lari
+- `types/`: domain ve Supabase tipleri
+- `supabase/migrations/`: DB migration dosyalari
+- `supabase/sql/`: RLS policy script'leri
+- `scripts/`: operasyon script'leri (`seed-demo.ts`)
+
+## 1) Supabase Project Setup
+
+1. Supabase'de yeni proje olustur.
+2. `Authentication > Providers > Email` aktif olsun.
+3. Gerekirse email confirm davranisini proje ihtiyacina gore ayarla (local testte kapatilabilir).
+4. SQL Editor'u ac.
+
+## 2) SQL Migration ve RLS
+
+Asagidaki dosyalari sirasiyla calistir:
+
+1. [`supabase/migrations/20260227_001_init.sql`](supabase/migrations/20260227_001_init.sql)
+2. [`supabase/sql/rls_policies.sql`](supabase/sql/rls_policies.sql)
+
+Bu adimlar:
+- Tum tablolari olusturur
+- Auth user trigger ile `facilities` + ilk `pitch` olusturur
+- RPC fonksiyonlarini ekler:
+  - `create_reservation_with_slots`
+  - `cancel_reservation_group`
+- RLS tenant izolasyonunu aktif eder (`facility_id = auth.uid()`)
+
+## 3) Environment Variables
+
+Proje kokunde `.env.local` olustur:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=YOUR_SUPABASE_URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 4) Run Dev
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Kalite komutlari:
 
-## Learn More
+```bash
+npm run lint
+npm run build
+```
 
-To learn more about Next.js, take a look at the following resources:
+Uygulama:
+- Register: `/register`
+- Login: `/login`
+- Dashboard: `/dashboard`
+- Cash: `/cash`
+- Reports: `/reports`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 5) Demo Seed
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run seed:demo
+```
 
-## Deploy on Vercel
+Script su islemleri yapar:
+- `demo@demo.com / demo1234` kullanicisini idempotent olusturur
+- Tesis ve 2 saha varligini garanti eder
+- Istanbul bugunu icin 3 rezervasyon olusturur
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 6) Deploy to Vercel
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Repoyu Vercel'e bagla.
+2. Proje ayarlarinda su env'leri ekle:
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (sadece seed/yonetim islemleri icin)
+3. Build komutu: `npm run build`
+4. Start komutu: `npm run start`
+
+## Notlar
+
+- Para alanlari `int` (TRY) olarak tutulur.
+- Zaman dilimi uygulama mantiginda `Europe/Istanbul` bazlidir.
+- Online odeme, SMS, marketplace, rol sistemi, lig/turnuva, paket sistemi kapsam disidir.
