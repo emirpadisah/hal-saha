@@ -1,4 +1,5 @@
 ﻿export type ReservationStatus = "ACTIVE" | "CANCELLED";
+export type AttendanceStatus = "PENDING" | "ARRIVED" | "NO_SHOW";
 
 export interface Facility {
   id: string;
@@ -29,6 +30,8 @@ export interface ReservationGroup {
   total_price: number;
   deposit: number;
   note: string | null;
+  attendance_status: AttendanceStatus;
+  checked_in_at: string | null;
   status: ReservationStatus;
   created_at: string;
 }
@@ -49,6 +52,29 @@ export interface CashSummary {
   totalRevenue: number;
   totalDeposit: number;
   remaining: number;
+  totalExpenses: number;
+  netCash: number;
+}
+
+export interface CashExpense {
+  id: string;
+  facility_id: string;
+  date: string;
+  category: string;
+  amount: number;
+  note: string | null;
+  created_at: string;
+}
+
+export interface PitchPriceRule {
+  id: string;
+  facility_id: string;
+  pitch_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  hourly_price: number;
+  created_at: string;
 }
 
 export interface ReportRow {
@@ -62,5 +88,6 @@ export interface ReportRow {
   total_price: number;
   deposit: number;
   remaining: number;
+  attendance_status: AttendanceStatus;
   status: ReservationStatus;
 }

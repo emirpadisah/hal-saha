@@ -3,7 +3,9 @@
 import { FormEvent, Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight } from "lucide-react";
 
+import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +22,7 @@ function LoginContent() {
 
   const info =
     searchParams.get("registered") === "1"
-      ? "Kayıt başarılı. Hesabınızla giriş yapabilirsiniz."
+      ? "Kayıt başarılı. Şimdi hesabınızla giriş yapabilirsiniz."
       : null;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -34,65 +36,82 @@ function LoginContent() {
     }
 
     setIsLoading(true);
-    const supabase = createSupabaseBrowserClient();
-    const { error: signInError } = await supabase.auth.signInWithPassword(parsed.data);
-    setIsLoading(false);
 
-    if (signInError) {
-      setError(signInError.message);
-      return;
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword(parsed.data);
+
+      if (signInError) {
+        setError(signInError.message);
+        return;
+      }
+
+      router.replace("/dashboard");
+      router.refresh();
+    } finally {
+      setIsLoading(false);
     }
-
-    router.replace("/dashboard");
-    router.refresh();
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,#F7FBF5,#EEF4EE_52%,#E8F0E8)] px-3 py-4">
-      <div className="mx-auto max-w-[520px] rounded-2xl border border-[#DDE7DC] bg-white p-4 shadow-sm sm:p-6">
-        <h1 className="text-2xl font-bold text-[#16392C]">Giriş Yap</h1>
-        <p className="mt-1 text-sm text-[#5A7568]">Rezervasyon ve kasa ekranlarına erişin.</p>
-
-        <form className="mt-4 space-y-3" onSubmit={onSubmit}>
-          <div>
-            <Label htmlFor="email">E-posta</Label>
-            <Input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="password">Şifre</Label>
-            <Input
-              id="password"
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
-
-          {error ? <p className="text-sm font-medium text-[#B3261E]">{error}</p> : null}
-          {info ? <p className="text-sm font-medium text-[#184E3B]">{info}</p> : null}
-
-          <Button className="min-h-12" type="submit" disabled={isLoading}>
-            {isLoading ? "Giriş Yapılıyor..." : "Giriş Yap"}
-          </Button>
-        </form>
-
-        <p className="mt-4 text-sm text-[#5A7568]">
+    <AuthShell
+      title="Panele Giriş"
+      subtitle="Rezervasyon, kasa ve raporlarınızı tek merkezden yönetin."
+      footer={
+        <p>
           Hesabın yok mu?{" "}
           <Link className="font-semibold text-[#184E3B]" href="/register">
-            Kayıt Ol
+            Tesis kaydı oluştur
           </Link>
         </p>
-      </div>
-    </div>
+      }
+    >
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div className="space-y-1.5">
+          <Label htmlFor="email">E-posta</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="ornek@tesis.com"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="password">Şifre</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            minLength={6}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="••••••••"
+          />
+        </div>
+
+        {info ? (
+          <p className="rounded-xl border border-[#D8E8DA] bg-[#F4FAF4] px-3 py-2 text-sm font-medium text-[#1E5A34]">
+            {info}
+          </p>
+        ) : null}
+
+        {error ? (
+          <p className="rounded-xl border border-[#F1C9C5] bg-[#FFF5F4] px-3 py-2 text-sm font-medium text-[#B3261E]">
+            {error}
+          </p>
+        ) : null}
+
+        <Button className="min-h-12 gap-2" type="submit" disabled={isLoading}>
+          {isLoading ? "Giriş yapılıyor..." : "Giriş Yap"}
+          <ArrowRight className="h-4 w-4" />
+        </Button>
+      </form>
+    </AuthShell>
   );
 }
 
@@ -100,8 +119,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[radial-gradient(circle_at_top,#F7FBF5,#EEF4EE_52%,#E8F0E8)] px-3 py-4">
-          <div className="mx-auto max-w-[520px] rounded-2xl border border-[#DDE7DC] bg-white p-4 text-sm text-[#5A7568] shadow-sm sm:p-6">
+        <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top,#F7FBF5,#EEF4EE_52%,#E8F0E8)] p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#DDE7DC] bg-white p-4 text-sm text-[#5A7568] shadow-sm">
             Yükleniyor...
           </div>
         </div>

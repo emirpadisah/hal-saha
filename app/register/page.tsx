@@ -3,7 +3,9 @@
 import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowRight } from "lucide-react";
 
+import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,135 +56,155 @@ export default function RegisterPage() {
     }
 
     setIsLoading(true);
-    const supabase = createSupabaseBrowserClient();
 
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: parsed.data.email,
-      password: parsed.data.password,
-      options: {
-        data: {
-          facility_name: parsed.data.facilityName,
-          opening_time: parsed.data.openingTime,
-          closing_time: parsed.data.closingTime,
-          slot_minutes: parsed.data.slotMinutes,
-          first_pitch_name: parsed.data.firstPitchName,
-          first_pitch_price: parsed.data.firstPitchPrice,
+    try {
+      const supabase = createSupabaseBrowserClient();
+
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: parsed.data.email,
+        password: parsed.data.password,
+        options: {
+          data: {
+            facility_name: parsed.data.facilityName,
+            opening_time: parsed.data.openingTime,
+            closing_time: parsed.data.closingTime,
+            slot_minutes: parsed.data.slotMinutes,
+            first_pitch_name: parsed.data.firstPitchName,
+            first_pitch_price: parsed.data.firstPitchPrice,
+          },
         },
-      },
-    });
+      });
 
-    setIsLoading(false);
+      if (signUpError) {
+        setError(signUpError.message);
+        return;
+      }
 
-    if (signUpError) {
-      setError(signUpError.message);
-      return;
+      if (data.session) {
+        router.replace("/dashboard");
+        router.refresh();
+        return;
+      }
+
+      setSuccess("Tesis kaydı oluşturuldu. Giriş ekranına yönlendiriliyorsunuz...");
+      router.replace("/login?registered=1");
+    } finally {
+      setIsLoading(false);
     }
-
-    if (data.session) {
-      router.replace("/dashboard");
-      router.refresh();
-      return;
-    }
-
-    setSuccess("Kayıt oluşturuldu. E-posta onayı kapalıysa giriş yapabilirsiniz.");
-    router.replace("/login?registered=1");
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,#F7FBF5,#EEF4EE_52%,#E8F0E8)] px-3 py-4">
-      <div className="mx-auto max-w-[620px] rounded-2xl border border-[#DDE7DC] bg-white p-4 shadow-sm sm:p-6">
-        <h1 className="text-2xl font-bold text-[#16392C]">Tesis Kaydı</h1>
-        <p className="mt-1 text-sm text-[#5A7568]">Halı saha yönetimini hemen başlatın.</p>
+    <AuthShell
+      title="Tesis Kaydı Oluştur"
+      subtitle="Dakikalar içinde kurulum yapıp rezervasyon takibini başlatın."
+      footer={
+        <p>
+          Zaten hesabın var mı?{" "}
+          <Link className="font-semibold text-[#184E3B]" href="/login">
+            Giriş ekranına dön
+          </Link>
+        </p>
+      }
+    >
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div className="space-y-1.5">
+          <Label htmlFor="facilityName">Tesis Adı</Label>
+          <Input
+            id="facilityName"
+            required
+            value={form.facilityName}
+            onChange={(event) => setForm((prev) => ({ ...prev, facilityName: event.target.value }))}
+            placeholder="Ornek Hali Saha"
+          />
+        </div>
 
-        <form className="mt-4 space-y-3" onSubmit={onSubmit}>
-          <div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
             <Label htmlFor="email">E-posta</Label>
             <Input
               id="email"
               type="email"
               required
+              autoComplete="email"
               value={form.email}
               onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))}
+              placeholder="ornek@tesis.com"
             />
           </div>
 
-          <div>
+          <div className="space-y-1.5">
             <Label htmlFor="password">Şifre</Label>
             <Input
               id="password"
               type="password"
               required
               minLength={6}
+              autoComplete="new-password"
               value={form.password}
               onChange={(event) => setForm((prev) => ({ ...prev, password: event.target.value }))}
+              placeholder="En az 6 karakter"
             />
           </div>
+        </div>
 
-          <div>
-            <Label htmlFor="facilityName">Tesis Adı</Label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="openingTime">Açılış Saati</Label>
             <Input
-              id="facilityName"
+              id="openingTime"
+              type="time"
               required
-              value={form.facilityName}
-              onChange={(event) => setForm((prev) => ({ ...prev, facilityName: event.target.value }))}
+              value={form.openingTime}
+              onChange={(event) => setForm((prev) => ({ ...prev, openingTime: event.target.value }))}
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <Label htmlFor="openingTime">Açılış</Label>
-              <Input
-                id="openingTime"
-                type="time"
-                required
-                value={form.openingTime}
-                onChange={(event) => setForm((prev) => ({ ...prev, openingTime: event.target.value }))}
-              />
-            </div>
-            <div>
-              <Label htmlFor="closingTime">Kapanış</Label>
-              <Input
-                id="closingTime"
-                type="time"
-                required
-                value={form.closingTime}
-                onChange={(event) => setForm((prev) => ({ ...prev, closingTime: event.target.value }))}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="closingTime">Kapanış Saati</Label>
+            <Input
+              id="closingTime"
+              type="time"
+              required
+              value={form.closingTime}
+              onChange={(event) => setForm((prev) => ({ ...prev, closingTime: event.target.value }))}
+            />
           </div>
+        </div>
 
-          <div>
-            <Label>Slot Süresi</Label>
-            <Select
-              value={form.slotMinutes}
-              onValueChange={(value) => setForm((prev) => ({ ...prev, slotMinutes: value }))}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Slot süresi seçin" />
-              </SelectTrigger>
-              <SelectContent>
-                {slotOptions.map((minute) => (
-                  <SelectItem key={minute} value={String(minute)}>
-                    {minute} dk
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="mt-1 text-xs text-[#5F7A6D]">Seçili: {slotMinuteText}</p>
-          </div>
+        <div className="space-y-1.5">
+          <Label>Slot Süresi</Label>
+          <Select
+            value={form.slotMinutes}
+            onValueChange={(value) => setForm((prev) => ({ ...prev, slotMinutes: value }))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Slot süresi seçin" />
+            </SelectTrigger>
+            <SelectContent>
+              {slotOptions.map((minute) => (
+                <SelectItem key={minute} value={String(minute)}>
+                  {minute} dk
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-[#5F7A6D]">Seçili değer: {slotMinuteText}</p>
+        </div>
 
-          <div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
             <Label htmlFor="firstPitchName">İlk Saha Adı</Label>
             <Input
               id="firstPitchName"
               required
               value={form.firstPitchName}
               onChange={(event) => setForm((prev) => ({ ...prev, firstPitchName: event.target.value }))}
+              placeholder="Saha 1"
             />
           </div>
 
-          <div>
-            <Label htmlFor="firstPitchPrice">İlk Saha Saatlik Ücret (TRY)</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="firstPitchPrice">Saatlik Ücret (TRY)</Label>
             <Input
               id="firstPitchPrice"
               type="number"
@@ -190,24 +212,28 @@ export default function RegisterPage() {
               required
               value={form.firstPitchPrice}
               onChange={(event) => setForm((prev) => ({ ...prev, firstPitchPrice: event.target.value }))}
+              placeholder="2000"
             />
           </div>
+        </div>
 
-          {error ? <p className="text-sm font-medium text-[#B3261E]">{error}</p> : null}
-          {success ? <p className="text-sm font-medium text-[#184E3B]">{success}</p> : null}
+        {error ? (
+          <p className="rounded-xl border border-[#F1C9C5] bg-[#FFF5F4] px-3 py-2 text-sm font-medium text-[#B3261E]">
+            {error}
+          </p>
+        ) : null}
 
-          <Button className="min-h-12" type="submit" disabled={isLoading}>
-            {isLoading ? "Kayıt Oluşturuluyor..." : "Kayıt Ol"}
-          </Button>
-        </form>
+        {success ? (
+          <p className="rounded-xl border border-[#D8E8DA] bg-[#F4FAF4] px-3 py-2 text-sm font-medium text-[#1E5A34]">
+            {success}
+          </p>
+        ) : null}
 
-        <p className="mt-4 text-sm text-[#5A7568]">
-          Zaten hesabın var mı?{" "}
-          <Link className="font-semibold text-[#184E3B]" href="/login">
-            Giriş Yap
-          </Link>
-        </p>
-      </div>
-    </div>
+        <Button className="min-h-12 gap-2" type="submit" disabled={isLoading}>
+          {isLoading ? "Kayıt oluşturuluyor..." : "Tesis Kaydını Tamamla"}
+          <ArrowRight className="h-4 w-4" />
+        </Button>
+      </form>
+    </AuthShell>
   );
 }

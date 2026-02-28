@@ -52,6 +52,38 @@ export interface Database {
           created_at?: string;
         };
       };
+      pitch_price_rules: {
+        Row: {
+          id: string;
+          facility_id: string;
+          pitch_id: string;
+          day_of_week: number;
+          start_time: string;
+          end_time: string;
+          hourly_price: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          facility_id: string;
+          pitch_id: string;
+          day_of_week: number;
+          start_time: string;
+          end_time: string;
+          hourly_price: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          facility_id?: string;
+          pitch_id?: string;
+          day_of_week?: number;
+          start_time?: string;
+          end_time?: string;
+          hourly_price?: number;
+          created_at?: string;
+        };
+      };
       reservation_groups: {
         Row: {
           id: string;
@@ -65,6 +97,8 @@ export interface Database {
           total_price: number;
           deposit: number;
           note: string | null;
+          attendance_status: "PENDING" | "ARRIVED" | "NO_SHOW";
+          checked_in_at: string | null;
           status: "ACTIVE" | "CANCELLED";
           created_at: string;
         };
@@ -80,6 +114,8 @@ export interface Database {
           total_price: number;
           deposit?: number;
           note?: string | null;
+          attendance_status?: "PENDING" | "ARRIVED" | "NO_SHOW";
+          checked_in_at?: string | null;
           status?: "ACTIVE" | "CANCELLED";
           created_at?: string;
         };
@@ -95,6 +131,8 @@ export interface Database {
           total_price?: number;
           deposit?: number;
           note?: string | null;
+          attendance_status?: "PENDING" | "ARRIVED" | "NO_SHOW";
+          checked_in_at?: string | null;
           status?: "ACTIVE" | "CANCELLED";
           created_at?: string;
         };
@@ -131,6 +169,35 @@ export interface Database {
           created_at?: string;
         };
       };
+      cash_expenses: {
+        Row: {
+          id: string;
+          facility_id: string;
+          date: string;
+          category: string;
+          amount: number;
+          note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          facility_id: string;
+          date: string;
+          category: string;
+          amount: number;
+          note?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          facility_id?: string;
+          date?: string;
+          category?: string;
+          amount?: number;
+          note?: string | null;
+          created_at?: string;
+        };
+      };
     };
     Views: {
       [_ in never]: never;
@@ -153,6 +220,28 @@ export interface Database {
       cancel_reservation_group: {
         Args: {
           p_group_id: string;
+        };
+        Returns: undefined;
+      };
+      update_reservation_attendance: {
+        Args: {
+          p_group_id: string;
+          p_attendance_status: "PENDING" | "ARRIVED" | "NO_SHOW";
+        };
+        Returns: undefined;
+      };
+      update_reservation_group_slots: {
+        Args: {
+          p_group_id: string;
+          p_pitch_id: string;
+          p_date: string;
+          p_start_time: string;
+          p_slot_count: number;
+          p_name: string;
+          p_phone?: string | null;
+          p_total_price: number;
+          p_deposit?: number;
+          p_note?: string | null;
         };
         Returns: undefined;
       };

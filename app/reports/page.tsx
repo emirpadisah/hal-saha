@@ -81,6 +81,7 @@ export default function ReportsPage() {
       total_price: group.total_price,
       deposit: group.deposit,
       remaining: group.total_price - group.deposit,
+      attendance_status: group.attendance_status,
       status: group.status,
     } satisfies ReportRow));
 
@@ -104,6 +105,7 @@ export default function ReportsPage() {
       { key: "total_price", label: "Toplam" },
       { key: "deposit", label: "Kapora" },
       { key: "remaining", label: "Kalan" },
+      { key: "attendance_status", label: "Katılım" },
       { key: "status", label: "Durum" },
     ]);
 
@@ -185,6 +187,7 @@ export default function ReportsPage() {
               <p>Telefon: {row.phone ?? "-"}</p>
               <p>Toplam: {formatTry(row.total_price)}</p>
               <p>Kapora: {formatTry(row.deposit)}</p>
+              <p>Katılım: {row.attendance_status}</p>
               <p className="col-span-2 font-semibold">Kalan: {formatTry(row.remaining)}</p>
             </div>
           </article>
@@ -207,6 +210,7 @@ export default function ReportsPage() {
               <th className="px-3 py-2">Toplam</th>
               <th className="px-3 py-2">Kapora</th>
               <th className="px-3 py-2">Kalan</th>
+              <th className="px-3 py-2">Katılım</th>
               <th className="px-3 py-2">Durum</th>
             </tr>
           </thead>
@@ -222,6 +226,7 @@ export default function ReportsPage() {
                 <td className="px-3 py-2">{formatTry(row.total_price)}</td>
                 <td className="px-3 py-2">{formatTry(row.deposit)}</td>
                 <td className="px-3 py-2">{formatTry(row.remaining)}</td>
+                <td className="px-3 py-2">{row.attendance_status}</td>
                 <td className="px-3 py-2">
                   <span
                     className={`rounded-lg px-2 py-1 text-xs font-semibold ${
@@ -237,7 +242,7 @@ export default function ReportsPage() {
             ))}
             {rows.length === 0 && !isLoading ? (
               <tr>
-                <td className="px-3 py-4 text-[#5A7568]" colSpan={10}>
+                <td className="px-3 py-4 text-[#5A7568]" colSpan={11}>
                   Seçilen aralıkta kayıt bulunamadı.
                 </td>
               </tr>

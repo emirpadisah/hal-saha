@@ -15,11 +15,15 @@ Turkiye'deki hali saha isletmeleri icin gelistirilmis, slot bazli rezervasyon ve
 
 - Register / Login (Supabase Auth email + password)
 - Tesis ayarlari (acilis, kapanis, slot suresi, saha listesi)
+- Saat bazli fiyat tarifesi (gun + saat araligi + saha bazli)
 - Takvim ekrani (tarih + saha secimi, bos/dolu slot)
 - Coklu slot rezervasyon (atomik conflict korumali)
+- Rezervasyonda katilim durumu (PENDING / ARRIVED / NO_SHOW)
 - Rezervasyon iptali (status: `CANCELLED`)
 - Gunluk kasa ozeti
 - Tarih araligi raporu + CSV export (`;` delimiter, UTF-8 BOM)
+- Musteri kartlari (gecmis rezervasyon, no-show, toplam ciro)
+- Dashboard doluluk yuzdesi + saatlik heatmap
 - Demo seed data (`demo@demo.com / demo1234`)
 
 ## Proje Yapisi
@@ -82,6 +86,7 @@ Uygulama:
 - Register: `/register`
 - Login: `/login`
 - Dashboard: `/dashboard`
+- Customers: `/customers`
 - Cash: `/cash`
 - Reports: `/reports`
 

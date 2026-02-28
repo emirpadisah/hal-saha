@@ -6,6 +6,7 @@ export type ApiErrorCode =
   | "SLOT_CONFLICT"
   | "OUT_OF_HOURS"
   | "INVALID_SLOT_ALIGNMENT"
+  | "INVALID_ATTENDANCE_STATUS"
   | "UNKNOWN_ERROR";
 
 export interface ApiErrorBody {

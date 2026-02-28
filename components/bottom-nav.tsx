@@ -2,14 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, CircleDollarSign, FileBarChart2 } from "lucide-react";
+import {
+  CalendarDays,
+  CircleDollarSign,
+  FileBarChart2,
+  SlidersHorizontal,
+  UsersRound,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/dashboard", label: "Takvim", icon: CalendarDays },
+  { href: "/customers", label: "Müşteri", icon: UsersRound },
   { href: "/cash", label: "Kasa", icon: CircleDollarSign },
   { href: "/reports", label: "Rapor", icon: FileBarChart2 },
+  { href: "/settings", label: "Ayarlar", icon: SlidersHorizontal },
 ];
 
 interface BottomNavProps {
@@ -22,7 +30,7 @@ export function BottomNav({ mode = "mobile" }: BottomNavProps) {
   if (mode === "desktop") {
     return (
       <nav className="hidden rounded-2xl border border-[#DDE7DC] bg-white/90 p-2 shadow-sm md:block">
-        <ul className="grid grid-cols-3 gap-2">
+        <ul className="grid grid-cols-5 gap-2">
           {navItems.map((item) => {
             const active = pathname === item.href;
             const Icon = item.icon;
@@ -51,7 +59,7 @@ export function BottomNav({ mode = "mobile" }: BottomNavProps) {
 
   return (
     <nav className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#DDE7DC] bg-white/95 backdrop-blur md:hidden">
-      <ul className="mx-auto grid max-w-[460px] grid-cols-3 px-2 py-2">
+      <ul className="mx-auto grid max-w-[520px] grid-cols-5 px-2 py-2">
         {navItems.map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;

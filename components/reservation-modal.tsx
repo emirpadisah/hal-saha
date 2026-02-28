@@ -22,7 +22,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { formatTry, normalizeMoney } from "@/lib/currency";
 import { postJson } from "@/lib/http";
+import { calculateDynamicReservationTotal } from "@/lib/pricing";
 import { addMinutesToTime } from "@/lib/slot";
+import type { AttendanceStatus, PitchPriceRule } from "@/types/domain";
 
 interface ReservationModalProps {
   open: boolean;
@@ -32,6 +34,7 @@ interface ReservationModalProps {
   slotMinutes: number;
   hourlyPrice: number;
   pitchId: string;
+  priceRules: PitchPriceRule[];
   reservation?: {
     id: string;
     name: string;
@@ -41,6 +44,7 @@ interface ReservationModalProps {
     note: string | null;
     start_time: string;
     slot_count: number;
+    attendance_status: AttendanceStatus;
     status: "ACTIVE" | "CANCELLED";
   };
   onCompleted: () => Promise<void>;
@@ -48,6 +52,18 @@ interface ReservationModalProps {
 
 const slotCountOptions = ["1", "2", "3", "4", "5", "6"];
 const hhmmRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+function attendanceBadge(status: AttendanceStatus) {
+  if (status === "ARRIVED") {
+    return { label: "Geldi", className: "bg-[#E8F1EA] text-[#184E3B]" };
+  }
+
+  if (status === "NO_SHOW") {
+    return { label: "No-show", className: "bg-[#FDECEA] text-[#B3261E]" };
+  }
+
+  return { label: "Beklemede", className: "bg-[#F2F6F2] text-[#315244]" };
+}
 
 export function ReservationModal({
   open,
@@ -57,51 +73,73 @@ export function ReservationModal({
   slotMinutes,
   hourlyPrice,
   pitchId,
+  priceRules,
   reservation,
   onCompleted,
 }: ReservationModalProps) {
-  const isViewMode = Boolean(reservation);
+  const isExistingReservation = Boolean(reservation);
   const [slotCount, setSlotCount] = useState("1");
+  const [startTimeInput, setStartTimeInput] = useState(startTime || "");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [totalPrice, setTotalPrice] = useState("");
   const [deposit, setDeposit] = useState("0");
   const [note, setNote] = useState("");
+  const [attendanceStatus, setAttendanceStatus] = useState<AttendanceStatus>("PENDING");
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [isAttendanceSaving, setIsAttendanceSaving] = useState(false);
   const [totalTouched, setTotalTouched] = useState(false);
-  const sourceStartTime = reservation ? reservation.start_time : startTime;
+
+  const sourceStartTime = startTimeInput;
 
   const computedDefaultTotal = useMemo(() => {
     const count = Number(slotCount);
-    const durationHours = (count * slotMinutes) / 60;
-    return Math.round(durationHours * hourlyPrice);
-  }, [hourlyPrice, slotCount, slotMinutes]);
+    const fallback = Math.round((count * slotMinutes * hourlyPrice) / 60);
+
+    if (!hhmmRegex.test(sourceStartTime)) {
+      return fallback;
+    }
+
+    return calculateDynamicReservationTotal({
+      dateIso: date,
+      startTime: sourceStartTime,
+      slotCount: count,
+      slotMinutes,
+      fallbackHourlyPrice: hourlyPrice,
+      rules: priceRules,
+    });
+  }, [date, hourlyPrice, priceRules, slotCount, slotMinutes, sourceStartTime]);
 
   useEffect(() => {
     if (!open) return;
 
     if (reservation) {
       setSlotCount(String(reservation.slot_count));
+      setStartTimeInput(reservation.start_time);
       setName(reservation.name);
       setPhone(reservation.phone ?? "");
       setTotalPrice(String(reservation.total_price));
       setDeposit(String(reservation.deposit));
       setNote(reservation.note ?? "");
+      setAttendanceStatus(reservation.attendance_status);
       setTotalTouched(true);
       setError(null);
       return;
     }
 
     setSlotCount("1");
+    setStartTimeInput(startTime || "");
     setName("");
     setPhone("");
     setTotalPrice(String(Math.round((slotMinutes / 60) * hourlyPrice)));
     setDeposit("0");
     setNote("");
+    setAttendanceStatus("PENDING");
     setTotalTouched(false);
     setError(null);
-  }, [hourlyPrice, open, reservation, slotMinutes]);
+  }, [hourlyPrice, open, reservation, slotMinutes, startTime]);
 
   useEffect(() => {
     if (reservation || totalTouched) return;
@@ -113,9 +151,9 @@ export function ReservationModal({
       return "";
     }
 
-    const count = reservation ? reservation.slot_count : Number(slotCount);
+    const count = Number(slotCount);
     return addMinutesToTime(sourceStartTime, count * slotMinutes);
-  }, [reservation, slotCount, slotMinutes, sourceStartTime]);
+  }, [slotCount, slotMinutes, sourceStartTime]);
 
   async function handleCreate() {
     if (!hhmmRegex.test(sourceStartTime)) {
@@ -127,20 +165,17 @@ export function ReservationModal({
     setError(null);
 
     try {
-      const result = await postJson<{ groupId: string | null }>(
-        "/api/reservations/create",
-        {
-          pitchId,
-          date,
-          startTime: sourceStartTime,
-          slotCount: Number(slotCount),
-          name,
-          phone,
-          totalPrice: normalizeMoney(totalPrice),
-          deposit: normalizeMoney(deposit),
-          note,
-        },
-      );
+      const result = await postJson<{ groupId: string | null }>("/api/reservations/create", {
+        pitchId,
+        date,
+        startTime: sourceStartTime,
+        slotCount: Number(slotCount),
+        name,
+        phone,
+        totalPrice: normalizeMoney(totalPrice),
+        deposit: normalizeMoney(deposit),
+        note,
+      });
 
       if (!result.ok) {
         if (result.error.code === "SLOT_CONFLICT") {
@@ -164,20 +199,41 @@ export function ReservationModal({
     }
   }
 
-  async function handleCancelReservation() {
+  async function handleUpdate() {
     if (!reservation) return;
+
+    if (!hhmmRegex.test(sourceStartTime)) {
+      setError("Geçersiz başlangıç saati.");
+      return;
+    }
 
     setIsSaving(true);
     setError(null);
 
     try {
-      const result = await postJson<Record<string, never>>(
-        "/api/reservations/cancel",
-        { groupId: reservation.id },
-      );
+      const result = await postJson<Record<string, never>>("/api/reservations/update", {
+        groupId: reservation.id,
+        pitchId,
+        date,
+        startTime: sourceStartTime,
+        slotCount: Number(slotCount),
+        name,
+        phone,
+        totalPrice: normalizeMoney(totalPrice),
+        deposit: normalizeMoney(deposit),
+        note,
+      });
 
       if (!result.ok) {
-        setError(result.error.message ?? "Rezervasyon iptal edilemedi.");
+        if (result.error.code === "SLOT_CONFLICT") {
+          setError("Seçilen saat aralığı dolu.");
+        } else if (result.error.code === "OUT_OF_HOURS") {
+          setError("Saat aralığı tesis çalışma saatleri dışında.");
+        } else if (result.error.code === "INVALID_SLOT_ALIGNMENT") {
+          setError("Başlangıç saati slot yapısına uygun değil.");
+        } else {
+          setError(result.error.message ?? "Rezervasyon güncellenemedi.");
+        }
         return;
       }
 
@@ -190,18 +246,82 @@ export function ReservationModal({
     }
   }
 
+  async function handleMarkAttendance(nextStatus: AttendanceStatus) {
+    if (!reservation) return;
+
+    setIsAttendanceSaving(true);
+    setError(null);
+
+    try {
+      const result = await postJson<Record<string, never>>("/api/reservations/attendance", {
+        groupId: reservation.id,
+        attendanceStatus: nextStatus,
+      });
+
+      if (!result.ok) {
+        setError(result.error.message ?? "Katılım durumu güncellenemedi.");
+        return;
+      }
+
+      setAttendanceStatus(nextStatus);
+      await onCompleted();
+    } catch {
+      setError("Katılım güncellenirken beklenmeyen bir hata oluştu.");
+    } finally {
+      setIsAttendanceSaving(false);
+    }
+  }
+
+  async function handleCancelReservation() {
+    if (!reservation) return;
+
+    setIsCancelling(true);
+    setError(null);
+
+    try {
+      const result = await postJson<Record<string, never>>("/api/reservations/cancel", {
+        groupId: reservation.id,
+      });
+
+      if (!result.ok) {
+        setError(result.error.message ?? "Rezervasyon iptal edilemedi.");
+        return;
+      }
+
+      await onCompleted();
+      onOpenChange(false);
+    } catch {
+      setError("Beklenmeyen bir hata oluştu.");
+    } finally {
+      setIsCancelling(false);
+    }
+  }
+
+  const isBusy = isSaving || isCancelling || isAttendanceSaving;
+  const attendance = attendanceBadge(attendanceStatus);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{reservation ? "Rezervasyon Detayı" : "Rezervasyon Ekle"}</DialogTitle>
+          <DialogTitle>{isExistingReservation ? "Rezervasyon Düzenle" : "Rezervasyon Ekle"}</DialogTitle>
           <DialogDescription>
             {date} | {sourceStartTime || "--:--"} - {blockEndTime || "--:--"}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
-          {!isViewMode ? (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="startTime">Başlangıç Saati</Label>
+              <Input
+                id="startTime"
+                type="time"
+                value={sourceStartTime}
+                onChange={(event) => setStartTimeInput(event.target.value)}
+                disabled={isBusy}
+              />
+            </div>
             <div>
               <Label htmlFor="slotCount">Kaç Slot</Label>
               <Select value={slotCount} onValueChange={setSlotCount}>
@@ -217,7 +337,7 @@ export function ReservationModal({
                 </SelectContent>
               </Select>
             </div>
-          ) : null}
+          </div>
 
           <div>
             <Label htmlFor="name">Müşteri Adı</Label>
@@ -225,7 +345,7 @@ export function ReservationModal({
               id="name"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              disabled={isViewMode}
+              disabled={isBusy}
               placeholder="Ad Soyad"
             />
           </div>
@@ -236,7 +356,7 @@ export function ReservationModal({
               id="phone"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
-              disabled={isViewMode}
+              disabled={isBusy}
               placeholder="05xx xxx xx xx"
             />
           </div>
@@ -253,11 +373,9 @@ export function ReservationModal({
                   setTotalTouched(true);
                   setTotalPrice(event.target.value);
                 }}
-                disabled={isViewMode}
+                disabled={isBusy}
               />
-              {!isViewMode ? (
-                <p className="mt-1 text-xs text-[#5F7A6D]">Önerilen: {formatTry(computedDefaultTotal)}</p>
-              ) : null}
+              <p className="mt-1 text-xs text-[#5F7A6D]">Dinamik öneri: {formatTry(computedDefaultTotal)}</p>
             </div>
             <div>
               <Label htmlFor="deposit">Kapora</Label>
@@ -267,7 +385,7 @@ export function ReservationModal({
                 min={0}
                 value={deposit}
                 onChange={(event) => setDeposit(event.target.value)}
-                disabled={isViewMode}
+                disabled={isBusy}
               />
             </div>
           </div>
@@ -278,41 +396,87 @@ export function ReservationModal({
               id="note"
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              disabled={isViewMode}
+              disabled={isBusy}
               placeholder="Opsiyonel not"
             />
           </div>
 
+          {isExistingReservation ? (
+            <div className="rounded-xl border border-[#E5ECE5] bg-[#FAFCF9] p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <Label>Katılım Durumu</Label>
+                <span className={`rounded-lg px-2 py-1 text-xs font-semibold ${attendance.className}`}>
+                  {attendance.label}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  variant={attendanceStatus === "ARRIVED" ? "primary" : "secondary"}
+                  className="min-h-10 text-xs"
+                  disabled={isBusy}
+                  onClick={() => void handleMarkAttendance("ARRIVED")}
+                >
+                  Geldi
+                </Button>
+                <Button
+                  variant={attendanceStatus === "NO_SHOW" ? "danger" : "secondary"}
+                  className="min-h-10 text-xs"
+                  disabled={isBusy}
+                  onClick={() => void handleMarkAttendance("NO_SHOW")}
+                >
+                  No-show
+                </Button>
+                <Button
+                  variant={attendanceStatus === "PENDING" ? "primary" : "secondary"}
+                  className="min-h-10 text-xs"
+                  disabled={isBusy}
+                  onClick={() => void handleMarkAttendance("PENDING")}
+                >
+                  Beklemede
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
           {error ? <p className="text-sm font-medium text-[#B3261E]">{error}</p> : null}
 
-          <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
-            {!isViewMode ? (
-              <Button
-                onClick={handleCreate}
-                disabled={isSaving || !name.trim()}
-                className="min-h-12"
-              >
+          {!isExistingReservation ? (
+            <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+              <Button onClick={handleCreate} disabled={isBusy || !name.trim()} className="min-h-12">
                 {isSaving ? "Kaydediliyor..." : "Kaydet"}
               </Button>
-            ) : (
+              <Button
+                variant="secondary"
+                onClick={() => onOpenChange(false)}
+                disabled={isBusy}
+                className="min-h-12"
+              >
+                Kapat
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
+              <Button onClick={handleUpdate} disabled={isBusy || !name.trim()} className="min-h-12">
+                {isSaving ? "Güncelleniyor..." : "Güncelle"}
+              </Button>
               <Button
                 variant="danger"
                 onClick={handleCancelReservation}
-                disabled={isSaving || reservation?.status === "CANCELLED"}
+                disabled={isBusy || reservation?.status === "CANCELLED"}
                 className="min-h-12"
               >
-                {isSaving ? "İşleniyor..." : "İptal Et"}
+                {isCancelling ? "İşleniyor..." : "İptal Et"}
               </Button>
-            )}
-            <Button
-              variant="secondary"
-              onClick={() => onOpenChange(false)}
-              disabled={isSaving}
-              className="min-h-12"
-            >
-              Kapat
-            </Button>
-          </div>
+              <Button
+                variant="secondary"
+                onClick={() => onOpenChange(false)}
+                disabled={isBusy}
+                className="min-h-12"
+              >
+                Kapat
+              </Button>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
